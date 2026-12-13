@@ -25,7 +25,8 @@ import { VoStrategyFactory } from '@services/vo-control-strategy/vo-strategy-fac
 export class MonocularForm {
   links = [
     { label: 'Stream', path: 'stream' },
-    { label: 'From file', path: 'from-file' }
+    { label: 'From file', path: 'from-file' },
+    { label: 'EuRoC (VO / VIO)', path: 'euroc' },
   ];
 
   activeLink = this.links[0];
@@ -43,7 +44,10 @@ export class MonocularForm {
   constructor(
     @Inject(VoRouter) private voRouter: VoRouter,
     private strategyFactory: VoStrategyFactory,
-  ) {}
+  ) {
+    // Keep the highlighted tab in sync when the page is opened directly on a tab URL.
+    this.activeLink = this.links.find((l) => this.voRouter.url().endsWith(l.path)) ?? this.links[0];
+  }
 
   onStartVo(): void {
     try {

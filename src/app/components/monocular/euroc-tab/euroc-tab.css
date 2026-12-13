@@ -1,0 +1,17 @@
+.euroc-tab {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-bottom: 20px;
+}
+
+.hint {
+  margin: 0;
+  font-size: 0.85rem;
+  color: #555;
+}
+
+.error {
+  margin: 0;
+  color: #b00020;
+}
