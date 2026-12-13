@@ -1,0 +1,117 @@
+<div class="workspace-container">
+  <div class="controls-panel">
+    <mat-form-field appearance="outline" class="sequence-field">
+      <mat-label>EuRoC sequence</mat-label>
+      <mat-select
+        [value]="voFormData.selectedSequenceId()"
+        [disabled]="running()"
+        (selectionChange)="voFormData.selectedSequenceId.set($event.value)">
+        @for (seq of sequences(); track seq.id) {
+          <mat-option [value]="seq.id" [disabled]="!seq.available">{{ seq.label }}</mat-option>
+        }
+      </mat-select>
+    </mat-form-field>
+
+    <app-estimator-toggle
+      class="toggle"
+      [value]="voFormData.selectedEstimator()"
+      [disabled]="running()"
+      (valueChange)="voFormData.selectedEstimator.set($event)" />
+
+    <button mat-flat-button (click)="start()" [disabled]="running() || !voFormData.selectedSequenceId()">
+      <mat-icon>play_arrow</mat-icon> Run {{ voFormData.selectedEstimator().toUpperCase() }}
+    </button>
+    <button mat-stroked-button (click)="stop()" [disabled]="!running()">
+      <mat-icon>stop</mat-icon> Stop
+    </button>
+  </div>
+
+  @if (running() || frame() > 0) {
+    <div class="run-status">
+      <mat-progress-bar mode="determinate" [value]="progressPct()" />
+      <div class="chips">
+        <span class="chip">{{ runMode().toUpperCase() }}</span>
+        <span class="chip">Frame {{ frame() }} / {{ nFrames() || '…' }}</span>
+        <span class="chip" [attr.data-state]="tracking() ?? 'idle'">
+          Tracking: {{ tracking() === 'ok' ? 'OK' : tracking() === 'lost' ? 'Lost' : '—' }}
+        </span>
+        @if (runMode() === 'vio') {
+          <span class="chip" [attr.data-state]="vioInitialized() ? 'ok' : 'initializing'">
+            {{ vioInitialized() ? 'VIO initialised' : 'VIO initialising (needs motion)…' }}
+          </span>
+          @if (scale() !== null) {
+            <span class="chip">Scale λ = {{ scale() | number: '1.4-4' }}</span>
+          }
+        }
+      </div>
+    </div>
+  }
+
+  @if (error()) {
+    <p class="eval-error">{{ error() }}</p>
+  }
+
+  <div class="plot-panel">
+    @if (result(); as r) {
+      @if (!r.error) {
+        <div class="eval-panel">
+          <h3>{{ r.mode.toUpperCase() }} vs {{ r.sequence_id }} · alignment: {{ r.alignment }}</h3>
+          <dl class="eval-metrics">
+            <div><dt>ATE RMSE</dt><dd>{{ r.ate_rmse_m | number: '1.3-3' }} m</dd></div>
+            <div><dt>ATE median</dt><dd>{{ r.ate_median_m | number: '1.3-3' }} m</dd></div>
+            <div><dt>End error</dt><dd>{{ r.end_error_m | number: '1.3-3' }} m</dd></div>
+            <div><dt>GT path</dt><dd>{{ r.gt_path_length_m | number: '1.1-1' }} m</dd></div>
+            @if (r.mode === 'vio') {
+              <div><dt>Scale error</dt><dd>{{ r.scale_err_pct | number: '1.1-1' }} %</dd></div>
+              <div><dt>Init after</dt><dd>{{ r.stats.vio_init_time_s | number: '1.1-1' }} s</dd></div>
+              <div><dt>EKF updates</dt><dd>{{ r.stats.vio_updates }} ok / {{ r.stats.vio_rejected }} rejected</dd></div>
+            } @else {
+              <div><dt>Sim(3) scale</dt><dd>{{ r.sim3_scale | number: '1.4-4' }}</dd></div>
+            }
+            <div><dt>VO sessions</dt><dd>{{ r.stats.vo_sessions }}</dd></div>
+            <div>
+              <dt>Speed</dt>
+              <dd>{{ r.stats.vo_ms_per_frame + r.stats.ekf_ms_per_frame | number: '1.1-1' }} ms/frame</dd>
+            </div>
+          </dl>
+          <p class="note">
+            @if (r.mode === 'vo') {
+              VO has no metric scale: the scale here is fitted to the ground truth (oracle), so this
+              ATE is optimistic.
+            } @else {
+              VIO is aligned with rotation + translation only; its scale comes from the IMU.
+            }
+            Quick metrics over all frames of this run. The numbers in <code>output/vio_results.md</code>
+            come from <code>scripts/run_vio_eval.py</code> (evo), which scores VO only on the frames where
+            VIO is also initialised, so VO values there can differ.
+          </p>
+        </div>
+      }
+    }
+
+    <div #plotElement class="plot"></div>
+  </div>
+
+  @if (history().length > 1) {
+    <div class="history">
+      <h3>Runs in this session</h3>
+      <table>
+        <thead>
+          <tr><th>Sequence</th><th>Mode</th><th>Alignment</th><th>ATE RMSE, m</th><th>Scale error</th><th>ms/frame</th></tr>
+        </thead>
+        <tbody>
+          @for (h of history(); track $index) {
+            <tr>
+              <td>{{ h.sequence_id }}</td>
+              <td>{{ h.mode.toUpperCase() }}</td>
+              <td>{{ h.mode === 'vo' ? 'Sim(3), oracle' : 'SE(3)' }}</td>
+              <td>{{ h.error ? '—' : (h.ate_rmse_m | number: '1.3-3') }}</td>
+              <td>{{ h.mode === 'vio' && !h.error ? (h.scale_err_pct | number: '1.1-1') + ' %' : '—' }}</td>
+              <td>{{ h.stats.vo_ms_per_frame + h.stats.ekf_ms_per_frame | number: '1.1-1' }}</td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  }
+</div>

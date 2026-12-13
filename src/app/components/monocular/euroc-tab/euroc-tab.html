@@ -1,0 +1,26 @@
+<div class="euroc-tab">
+  <mat-form-field appearance="fill">
+    <mat-label>EuRoC sequence (on the backend)</mat-label>
+    <mat-select
+      [value]="voFormData.selectedSequenceId()"
+      (selectionChange)="voFormData.selectedSequenceId.set($event.value)">
+      @for (seq of sequences(); track seq.id) {
+        <mat-option [value]="seq.id" [disabled]="!seq.available">
+          {{ seq.label }}{{ seq.available ? ' · ' + seq.frame_count + ' frames' : ' (not downloaded)' }}
+        </mat-option>
+      }
+    </mat-select>
+  </mat-form-field>
+
+  <app-estimator-toggle
+    [value]="voFormData.selectedEstimator()"
+    (valueChange)="voFormData.selectedEstimator.set($event)" />
+
+  <p class="hint">
+    VIO needs the IMU, which webcam and video files do not provide, so it is offered only for
+    EuRoC sequences. The camera and IMU calibration is read from the sequence's <code>sensor.yaml</code>.
+  </p>
+  @if (loadError()) {
+    <p class="error">{{ loadError() }}</p>
+  }
+</div>
